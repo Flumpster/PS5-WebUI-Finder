@@ -57,23 +57,34 @@ function startEdit(li, r){
     const p = parseInt(ep.value.trim(), 10);
     const err = editApp(r, en.value, ep.value);
     if (err) { msg.textContent = err; return; }
-    if (p !== r.port) setAppOpt(r.port, null);
+    if (p !== r.port && !appRows().some(x => x.port === r.port)) setAppOpt(r.port, null);
     setAppOpt(p, { path: ec.value, https: chk.checked });
+    if (!allShown()) syncFound();
     renderManage();
   };
   li.querySelector(".save").onclick = save;
   li.querySelector(".cancel").onclick = cancel;
   li.addEventListener("keydown", e => { if (e.key === "Enter") save(); else if (e.key === "Escape") cancel(); });
 }
+// Results on screen follow the app list: apps that are gone drop out, renamed ones take the new name.
+// `back` puts entries back after an Undo.
+function syncFound(back = []){
+  if (!lastIp || (!lastFound.length && !back.length)) return;
+  const names = new Map(parsePorts(portsEl.value).map(p => [p.port, p.name]));
+  const have = new Set(lastFound.map(f => f.port));
+  lastFound = lastFound.concat(back.filter(f => !have.has(f.port))).filter(f => names.has(f.port)).map(f => ({ ...f, name: names.get(f.port) }));
+  if (lastFound.length || unkVisible(lastIp).length) render(lastFound, lastIp);
+  else { $("list").innerHTML = ""; $("tilebar").hidden = true; }
+}
 const lineHasPort = (l, p) => { const m = l.trim().match(LINE_RE); return !!m && +m[1] === p; };
 // Returns an error message, or null when the edit was applied.
 function editApp(r, nameIn, portIn){
-  const newName = nameIn.trim().replace(/\s+/g, " ");
+  const newName = nameIn.trim().replace(/\s+/g, " ").replace(/ \/ /g, " - ");
   const portText = portIn.trim(), newPort = parseInt(portText, 10);
   if (!newName) return "Enter a name for the app.";
   if (!/^\d+$/.test(portText) || newPort < 1 || newPort > 65535) return "Enter a port number between 1 and 65535.";
   if (newName === r.name && newPort === r.port) { renderManage(); return null; }
-  const before = portsEl.value;
+  const before = portsEl.value, prevFound = lastFound;
   let lines = before.split("\n");
   const idx = lines.findIndex(l => lineHasPort(l, r.port));
   if (idx < 0) return "That app is no longer in the list.";
@@ -105,28 +116,21 @@ function editApp(r, nameIn, portIn){
   undo.onclick = () => {
     portsEl.value = before; save("ps5ports2", before); renderManage();
     msg.textContent = `Restored ${r.name} (port ${r.port}).`;
-    if (allShown()) showAllApps();
+    if (allShown()) showAllApps(); else syncFound(prevFound);
   };
   msg.appendChild(undo);
-  if (allShown()) showAllApps();
-  else document.querySelectorAll("#list input[type=checkbox]").forEach(b => {
-    if (!b.dataset.url.endsWith(":" + r.port + "/")) return;
-    if (newPort !== r.port) b.closest("li").remove();
-    else b.closest(".tile").querySelector(".name").textContent = appRows().filter(x => x.port === r.port).map(x => x.name).join(" / ");
-  });
+  if (allShown()) showAllApps(); else syncFound();
   return null;
 }
 function deleteApp(port, name){
-  const before = portsEl.value;
+  const before = portsEl.value, prevFound = lastFound;
   const lines = before.split("\n");
   const idx = lines.findIndex(l => { const m = l.trim().match(LINE_RE); return m && +m[1] === port; });
   if (idx < 0) return;
   const m = lines[idx].trim().match(LINE_RE);
   const left = m[2].split(" / ").map(x => x.trim()).filter(x => x && x !== name);
-  let portGone = false;
   if (left.length) lines[idx] = `${port} ${left.join(" / ")}`;
   else {
-    portGone = true;
     for (let i = lines.length - 1; i >= 0; i--) { const mm = lines[i].trim().match(LINE_RE); if (mm && +mm[1] === port) lines.splice(i, 1); }
   }
   portsEl.value = lines.filter(l => l.trim()).join("\n");
@@ -139,18 +143,13 @@ function deleteApp(port, name){
   undo.onclick = () => {
     portsEl.value = before; save("ps5ports2", before); renderManage();
     msg.textContent = `Restored ${name}.`;
-    if (allShown()) showAllApps();
+    if (allShown()) showAllApps(); else syncFound(prevFound);
   };
   msg.appendChild(undo);
-  if (allShown()) showAllApps();
-  else if (portGone) {
-    document.querySelectorAll("#list input[type=checkbox]").forEach(b => {
-      if (b.dataset.url.endsWith(":" + port + "/")) b.closest("li").remove();
-    });
-  }
+  if (allShown()) showAllApps(); else syncFound();
 }
 $("reset").onclick = () => {
-  const before = portsEl.value;
+  const before = portsEl.value, prevFound = lastFound;
   portsEl.value = DEFAULT_PORTS; save("ps5ports2", DEFAULT_PORTS);
   renderManage();
   const msg = $("manageMsg");
@@ -160,10 +159,10 @@ $("reset").onclick = () => {
   undo.onclick = () => {
     portsEl.value = before; save("ps5ports2", before); renderManage();
     msg.textContent = "Previous list restored.";
-    if (allShown()) showAllApps();
+    if (allShown()) showAllApps(); else syncFound(prevFound);
   };
   msg.appendChild(undo);
-  if (allShown()) showAllApps();
+  if (allShown()) showAllApps(); else syncFound();
 };
 let resultsStash = false;   // results were tucked away while Manage apps is open
 function syncManage(){ $("manageToggle").setAttribute("aria-pressed", String(!$("manageForm").hidden)); }
@@ -194,7 +193,7 @@ portsEl.addEventListener("input", () => { if (!$("manageForm").hidden) renderMan
 $("manageSearch").addEventListener("input", renderManage);
 function addApp(){
   const msg = $("addMsg");
-  const name = $("addName").value.trim().replace(/\s+/g, " ");
+  const name = $("addName").value.trim().replace(/\s+/g, " ").replace(/ \/ /g, " - ");
   const portText = $("addPort").value.trim();
   const port = parseInt(portText, 10);
   if (!name) { msg.textContent = "Enter a name for the app."; return; }

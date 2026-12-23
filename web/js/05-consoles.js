@@ -6,7 +6,8 @@ const newId = () => Math.random().toString(36).slice(2, 9);
 const cleanHid = h => { const x = String(h || "").toUpperCase().replace(/[^0-9A-Z]/g, ""); return x.length >= 6 && x.length <= 40 ? x : ""; };
 function isPrivateIp(ip){
   const p = ip.split(".").map(Number);
-  return p[0] === 10 || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168);
+  return p[0] === 10 || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168) ||
+    (p[0] === 100 && p[1] >= 64 && p[1] <= 127) || (p[0] === 169 && p[1] === 254);   // Tailscale-style VPN and link-local, as the apps allow
 }
 function saveConns(){
   save(CONNS_KEY, JSON.stringify(conns.map(c => c.hid ? { id: c.id, name: c.name, ip: c.ip, hid: c.hid } : { id: c.id, name: c.name, ip: c.ip })));

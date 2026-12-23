@@ -420,7 +420,11 @@ $("scan").onclick = async () => {
   const stopped = at < queue.length;
   finish();
   const mine = unkVisible(ip).filter(u => u.web !== false).length;
-  if (unk.length) $("diagText").textContent += `\n\nOther open ports (not on your list): ${unk.map(u => u.port + " (" + u.ms + " ms" + (u.web === false ? ", not a web page" : u.title ? ", " + u.title : "") + ")").join(", ")}`;
+  if (unk.length) {   // added as its own block: rewriting the text would flatten the columns above it
+    const more = document.createElement("div"); more.className = "lx";
+    more.textContent = `\n\nOther open ports (not on your list): ${unk.map(u => u.port + " (" + u.ms + " ms" + (u.web === false ? ", not a web page" : u.title ? ", " + u.title : "") + ")").join(", ")}`;
+    $("diagText").appendChild(more);
+  }
   const others = unkVisible(ip).length - mine;
   if (!found.length && !mine && !others) { noApps(); return; }
   if (!found.length && mine) { setState("good"); celebrate(); sfx.done(); }

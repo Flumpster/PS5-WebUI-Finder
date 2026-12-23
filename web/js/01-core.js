@@ -389,9 +389,14 @@ function abortScan(){
 // Android back button: asked by the app before it offers to exit. Returns true if the page used the press.
 window.__onBack = () => {
   if (!$("dlg").hidden) { $("dlgNo").click(); return true; }
+  if (!$("logSheet").hidden) { $("logSheet").hidden = true; return true; }
+  for (const [menu, btn] of [["sortMenu", "sortBtn"], ["msortMenu", "msortBtn"]]) {
+    if (!$(menu).hidden) { $(menu).hidden = true; $(btn).setAttribute("aria-expanded", "false"); return true; }
+  }
   if (abortScan()) return true;
   const sb = $("settingsBtn");
   if (sb && sb.getAttribute("aria-expanded") === "true") { sb.click(); return true; }
+  if (anyPanelOpen()) { closePanels(true); return true; }
   return false;
 };
 // Discover unknown apps: open ports that aren't in the app list ({ port, ms }), and the ports hidden per console.

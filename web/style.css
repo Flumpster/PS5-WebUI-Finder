@@ -185,6 +185,7 @@ summary:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
 
 .diag pre,#logSheet pre{display:grid;grid-template-columns:max-content max-content max-content minmax(0,1fr);column-gap:1.4ch;row-gap:2px;align-content:start}
 .diag pre .lr,#logSheet pre .lr{display:contents;white-space:normal}
+.diag pre .lx,#logSheet pre .lx{grid-column:1/-1;white-space:pre-wrap}
 .diag pre .lr span:nth-child(3),#logSheet pre .lr span:nth-child(3){justify-self:end}
 /* Scan details colours: one soft colour per column, with open and odd results standing out */
 .diag pre .lr span:nth-child(1),#logSheet pre .lr span:nth-child(1){color:#8fb4ff}

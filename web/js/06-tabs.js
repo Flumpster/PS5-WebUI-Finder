@@ -12,8 +12,7 @@
   const isPriv = host => {
     const p = host.split(".");
     if (p.length !== 4 || p.some(x => !/^\d{1,3}$/.test(x) || +x > 255)) return false;
-    const a = +p[0], b = +p[1];
-    return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+    return isPrivateIp(host);
   };
 
   function setProg(t){
@@ -121,7 +120,7 @@
     t.loaded = true; t.failed = false; t.busy = true; t.frame = null; t.pane.innerHTML = ""; setProg(t);
     const u = new URL(t.url);
     let r = { state: "open" };
-    try { r = await window.__TAURI__.core.invoke("probe", { ip: u.hostname, port: +u.port || 80, timeoutMs: 3000 }); } catch (e) {}
+    try { r = await window.__TAURI__.core.invoke("probe", { ip: u.hostname, port: +u.port || (u.protocol === "https:" ? 443 : 80), timeoutMs: 3000 }); } catch (e) {}
     if (!tabs.includes(t)) return;
     if (r.state !== "open") { showError(t, r.state); return; }
     if (nt) {

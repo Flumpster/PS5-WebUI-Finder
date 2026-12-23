@@ -407,7 +407,7 @@ class MainActivity : Activity() {
         title.setTextColor(ink)
         box.addView(title)
         val msg = TextView(this)
-        msg.text = "Any open tabs will be closed."
+        msg.text = if (tabs.isEmpty()) "Close the app?" else "Your open tabs will be kept for next time."
         msg.textSize = 14f
         msg.setTextColor(muted)
         msg.setPadding(0, dp(8), 0, dp(20))
@@ -452,6 +452,8 @@ class MainActivity : Activity() {
         if (overlay.visibility != View.VISIBLE) web.onResume()
         current?.web?.onResume()
         web.invalidate()
+        // opening the app clears its notifications, so the launcher icon's dot goes away
+        (getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager)?.cancelAll()
     }
 
     override fun onDestroy() {
@@ -1845,7 +1847,8 @@ a:active{transform:scale(.96);filter:brightness(.88)}
     private fun pingOne(ip: String): String {
         if (!isPrivate(ip)) return "offline"
         return try {
-            discoverySocket(wifiNetwork()).use { s ->
+            // a Tailscale-style address is reached through the VPN, so that socket is not tied to Wi-Fi
+            discoverySocket(if (ip.startsWith("100.")) null else wifiNetwork()).use { s ->
                 val addr = InetAddress.getByName(ip)
                 val buf = ByteArray(2048)
                 for (attempt in 0 until 2) {

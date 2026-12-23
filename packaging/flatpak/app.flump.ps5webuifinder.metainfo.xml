@@ -5,7 +5,7 @@
   <name>PS5 Web UI Finder</name>
   <summary>Find and open the web interfaces running on your console</summary>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>LicenseRef-proprietary</project_license>
+  <project_license>MIT</project_license>
   <description>
     <p>Scans your console's home-network address for web interfaces and lets you open them in tabs inside the app or in your browser.</p>
   </description>

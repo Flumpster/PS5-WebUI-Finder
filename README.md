@@ -21,41 +21,30 @@ You add your console once, tap **Scan apps**, and tap the app you want.
 
 ## Screenshots
 
-<table>
-  <tr>
-    <td align="center"><img src="docs/screenshots/screenshot-home.png" alt="Ready to scan" width="420"><br><sub>Ready to scan</sub></td>
-    <td align="center"><img src="docs/screenshots/screenshot-light.png" alt="Light theme" width="420"><br><sub>Light theme</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/screenshot-consoles.png" alt="Console manager" width="420"><br><sub>Console manager</sub></td>
-    <td align="center"><img src="docs/screenshots/screenshot-apps.png" alt="App manager" width="420"><br><sub>App manager</sub></td>
-  </tr>
-</table>
+<p align="center">
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/screenshot-home-light.png"><img src="docs/screenshots/screenshot-home.png" alt="Ready to scan" width="420"></picture>
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/screenshot-results-light.png"><img src="docs/screenshots/screenshot-results.png" alt="Scan results" width="420"></picture>
+</p>
 
-<div align="center">
-<img src="docs/screenshots/screenshot-unknown.png" alt="Apps found on your console that are not on your list" width="640"><br>
-<sub>Apps found on your console that aren't on your list: preview them, then add or hide them</sub>
-</div>
+<p align="center">
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/screenshot-consoles-light.png"><img src="docs/screenshots/screenshot-consoles.png" alt="Console manager" width="420"></picture>
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/screenshot-apps-light.png"><img src="docs/screenshots/screenshot-apps.png" alt="App manager" width="420"></picture>
+</p>
 
-<br>
+<p align="center">
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/screenshot-unknown-light.png"><img src="docs/screenshots/screenshot-unknown.png" alt="Apps found on your console that are not on your list" width="640"></picture>
+</p>
 
-<table>
-  <tr>
-    <td align="center"><img src="docs/screenshots/screenshot-tablet-tiles.png" alt="Tablet: tile view" width="420"><br><sub>Tablet: tile view</sub></td>
-    <td align="center"><img src="docs/screenshots/screenshot-tablet-rows.png" alt="Tablet: row view" width="420"><br><sub>Tablet: row view</sub></td>
-  </tr>
-</table>
+<p align="center">
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/screenshot-tablet-tiles-light.png"><img src="docs/screenshots/screenshot-tablet-tiles.png" alt="Tablet: tile view" width="420"></picture>
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/screenshot-tablet-rows-light.png"><img src="docs/screenshots/screenshot-tablet-rows.png" alt="Tablet: row view" width="420"></picture>
+</p>
 
-<br>
-
-<table>
-  <tr>
-    <td align="center"><img src="docs/screenshots/screenshot-phone.png" alt="Phone: scan results" width="280"><br><sub>Scan results</sub></td>
-    <td align="center"><img src="docs/screenshots/screenshot-phone-light.png" alt="Phone: light theme" width="280"><br><sub>Light theme</sub></td>
-    <td align="center"><img src="docs/screenshots/screenshot-phone-all.png" alt="Phone: app manager" width="280"><br><sub>App manager</sub></td>
-    <td align="center"><img src="docs/screenshots/screenshot-phone-details.png" alt="Phone: scan details" width="280"><br><sub>Scan details</sub></td>
-  </tr>
-</table>
+<p align="center">
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/screenshot-phone-light.png"><img src="docs/screenshots/screenshot-phone.png" alt="Phone: scan results" width="260"></picture>
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/screenshot-phone-all-light.png"><img src="docs/screenshots/screenshot-phone-all.png" alt="Phone: app manager" width="260"></picture>
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/screenshot-phone-details-light.png"><img src="docs/screenshots/screenshot-phone-details.png" alt="Phone: scan details" width="260"></picture>
+</p>
 
 ## Features
 
@@ -97,30 +86,29 @@ You add your console once, tap **Scan apps**, and tap the app you want.
 - On Windows and Linux: **Ctrl+W** closes the current tab, **Ctrl+Tab** switches tabs, **F5** reloads, and **/** jumps to the filter box in the finder.
 - If an app can't be reached, you get a clear "Can't reach" page with a **Try again** button.
 
-<div align="center">
-<img src="docs/screenshots/screenshot-tabs.png" alt="The tabbed browser on Android: Finder button, tabs, reload and menu, plus the info bar" width="860"><br>
-<sub>The tabbed browser on Android: one tab per app along the top, with the info bar underneath</sub>
-<br><br>
-<img src="docs/screenshots/screenshot-tabs-side.png" alt="The tabbed browser with the tabs down the side, showing the Can't reach page" width="860"><br>
-<sub>Tabs down the side instead, and the clear "Can't reach" page when an app isn't answering</sub>
-</div>
+<p align="center">
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/screenshot-tabs-light.png"><img src="docs/screenshots/screenshot-tabs.png" alt="The tabbed browser on Android: Finder button, tabs, reload and menu, plus the info bar" width="860"></picture>
+</p>
+
+<p align="center">
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/screenshot-tabs-side-light.png"><img src="docs/screenshots/screenshot-tabs-side.png" alt="The tabbed browser with the tabs down the side, showing the Can't reach page" width="860"></picture>
+</p>
 
 ### Look and feel
 - A two-pane layout on tablets and desktops: your consoles and pinned apps on the left, results on the right.
 - The start page shows how many apps are on your list and how many you have pinned, your most used app, and **Pick up where you left off** shortcuts to the apps you opened last.
 - On very wide windows a third column appears on the right with an **overview**: your console's status and how many apps are responding right now (with a **Check now** button), your open tabs, and your recently opened and most used apps. Hide it with the panel button in the top bar and the results use the space.
 
-<div align="center">
-<img src="docs/screenshots/screenshot-overview.png" alt="A wide window with the overview panel on the right" width="860"><br>
-<sub>A wide window: consoles on the left, results in the middle, the overview on the right</sub>
-</div>
+<p align="center">
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/screenshot-overview-light.png"><img src="docs/screenshots/screenshot-overview.png" alt="A wide window with the overview panel on the right" width="860"></picture>
+</p>
 
 - Wide windows also get a slow drift of PlayStation symbols in the empty space either side. It switches itself off if your system asks for reduced motion.
 - A single-column layout on phones.
 - Collapsible sections in the sidebar that remember how you left them.
 - Dark and light themes, optional sound, and a startup animation.
 - **Settings** (the gear icon, which opens out with a short animation): play the intro once a day, scan when the app opens, pinned apps first, show or hide the info bar, and scan speed.
-- **Updates:** Settings shows the app's version and has a **Check for update** button that looks for a newer release on GitHub. The app also checks when it starts. If there is one, a small pop-up offers it: tap **Download** to see a progress bar, then **Install now**. The download is checked against the fingerprint in the release before it is installed. On Windows, the portable exe replaces itself, and an installed copy runs the Setup installer quietly. The Linux AppImage swaps itself for the new file. The Flatpak can't update itself, so download the new one from the Releases page.
+- **Updates:** Settings shows the app's version and has a **Check for update** button that looks for a newer release on GitHub. The app also checks when it starts, and again when you come back to it after an hour or more. If there is one, a small pop-up offers it: tap **Download** to see a progress bar, then **Install now**. The download is checked against the fingerprint in the release before it is installed. On Windows, the portable exe replaces itself, and an installed copy runs the Setup installer quietly. The Linux AppImage swaps itself for the new file. The Flatpak can't update itself, so download the new one from the Releases page.
 - **Back up everything** (in Settings) saves your consoles, pins, apps and settings in one file, and **Restore** loads it back.
 
 ## Download
@@ -167,7 +155,7 @@ Grab the latest build from the **[Releases page](../../releases/latest)**.
 
 ## Building it yourself
 
-Everything builds on GitHub with no tools needed on your own machine. Builds run when you publish a release (a new `v*` tag) or when you start a workflow by hand from the **Actions** tab, and the files are kept as workflow artifacts. Publishing a release attaches the finished builds to it. The source files are deliberately **flat** (only the `screenshots` folder holds the README pictures), so every file can be uploaded straight from a phone or tablet. Each workflow arranges the files into the proper project layout while it builds.
+Everything builds on GitHub with no tools needed on your own machine. Builds run when you publish a release (a new `v*` tag) or when you start a workflow by hand from the **Actions** tab, and the files are kept as workflow artifacts. Publishing a release attaches the finished builds to it. The project is laid out like this:
 
 | Folder or file | What it is |
 |---|---|
@@ -176,7 +164,7 @@ Everything builds on GitHub with no tools needed on your own machine. Builds run
 | `desktop/src-tauri/` | The Windows and Linux app ([Tauri 2](https://tauri.app/)). `src/main.rs` is the code, and `Cargo.lock` pins the exact versions of the libraries so every build is the same |
 | `packaging/flatpak/` | Flatpak packaging files for Linux |
 | `docs/screenshots/` | The pictures used in this README |
-| `.github/workflows/` | The three build workflows (Android, Windows, Linux) |
+| `.github/workflows/` | The three build workflows (Android, Windows, Linux) and a check that runs on every push to `main` |
 | `LICENSE` | The licence (MIT) |
 
 Both the Android and desktop builds read the `web/` folder directly, so a change to the interface only has to be made once.

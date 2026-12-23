@@ -74,11 +74,12 @@ async function runUpdate(rel){
   const ready = () => updView({ title: "Ready to install", text: "Version " + rel.version + " has been downloaded and checked.", ok: "Install now", no: "Later", onOk: install, onNo: updHide });
   // One bar for the whole update, from nothing to full. The download takes the first part, then installing carries on
   // from where it stopped. It never goes back and never turns into a scanning bar.
-  let shown = 0;
-  const go = (o, pct) => { shown = Math.max(shown, Math.min(100, pct)); updView({ ...o, pct: shown }); };
+  let shown = 0, closed = false;
+  const shut = () => { closed = true; updHide(); };   // Close means stay closed, while the install carries on
+  const go = (o, pct) => { if (closed) return; shown = Math.max(shown, Math.min(100, pct)); updView({ ...o, pct: shown }); };
   async function start(){
     if (!sums) { fail("This release has no fingerprint file for the download yet, so it can\u2019t be checked. Try again in a few minutes."); return; }
-    shown = 0;
+    shown = 0; closed = false;
     go({ title: "Downloading update", text: "Starting\u2026", no: "Cancel", onNo: () => { try { Android.updateCancel(); } catch (e) {} } }, 0);
     try { await Promise.resolve(Android.updateStart(file.url, sums ? sums.url : "")); } catch (e) { fail(String(e && e.message || e)); return; }
     for (;;) {
@@ -87,7 +88,7 @@ async function runUpdate(rel){
       try { s = await status(); } catch (e) { fail("The update stopped unexpectedly."); return; }
       if (s.phase === "downloading") {
         go({ title: "Downloading update", text: s.total ? mb(s.received) + " of " + mb(s.total) : mb(s.received), no: "Cancel", onNo: () => { try { Android.updateCancel(); } catch (e) {} } }, s.total ? s.received / s.total * 88 : 88 * (1 - Math.exp(-s.received / 2e7)));   // the download is the first 88 percent
-      } else if (s.phase === "done") { go({ title: "Installing update", text: "Checked. Handing it to Android\u2026", no: "Close", onNo: updHide }, 90); install(); return; }   // the download passed its check, so go straight to installing
+      } else if (s.phase === "done") { go({ title: "Installing update", text: "Checked. Handing it to Android\u2026", no: "Close", onNo: shut }, 90); install(); return; }   // the download passed its check, so go straight to installing
       else if (s.phase === "idle") { updHide(); return; }   // cancelled
       else { fail(s.error || "The download didn\u2019t work."); return; }
     }
@@ -104,15 +105,16 @@ async function runUpdate(rel){
     else if (kind !== "android") {
       go({ title: "Installing update", text: "The app is closing so the update can be put in place. It opens again when it is done." }, 96);
     } else {
-      go({ title: "Installing update", text: "Waiting for Android\u2026", no: "Close", onNo: updHide }, 92);
+      go({ title: "Installing update", text: "Waiting for Android\u2026", no: "Close", onNo: shut }, 92);
       for (let i = 0; i < 2400; i++) {   // up to 10 minutes; the app is replaced (and restarted) by Android when the install finishes
         await sleep(250);
         let s; try { s = await status(); } catch (e) { return; }
-        if (s.phase === "prompt") go({ title: "Installing update", text: "Follow the Android screen to finish installing.", no: "Close", onNo: updHide }, shown);
+        if (closed) { if (s.phase === "error") toast(s.error || "Android couldn\u2019t install the update.", 5200); if (s.phase === "error" || s.phase === "done") return; continue; }
+        if (s.phase === "prompt") go({ title: "Installing update", text: "Follow the Android screen to finish installing.", no: "Close", onNo: shut }, shown);
         else if (s.phase === "done") { ready(); return; }   // the install screen was cancelled
         else if (s.phase === "error") { fail(s.error || "Android couldn\u2019t install the update."); return; }
-        else if (s.phase === "installed") { go({ title: "Updated", text: "The new version is installed.", no: "Close", onNo: updHide }, 100); return; }
-        else go({ title: "Installing update", text: "Waiting for Android\u2026", no: "Close", onNo: updHide }, shown + 0.15);   // creeps on slowly so it never looks stuck
+        else if (s.phase === "installed") { go({ title: "Updated", text: "The new version is installed.", no: "Close", onNo: shut }, 100); return; }
+        else go({ title: "Installing update", text: "Waiting for Android\u2026", no: "Close", onNo: shut }, shown + 0.15);   // creeps on slowly so it never looks stuck
       }
     }
   }
@@ -150,5 +152,12 @@ async function runUpdate(rel){
     if (yes) runUpdate(rel); else save(LATER, JSON.stringify({ v: rel.version, t: Date.now() }));
   }
   getAppVersion().then(v => { appVersion = v; num.textContent = v ? "v" + v : "unknown"; atStart(); });
+  // Look again when the app comes back to the front after an hour or more away.
+  let awayAt = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") { awayAt = Date.now(); return; }
+    if (awayAt && Date.now() - awayAt >= 36e5) atStart();
+    awayAt = 0;
+  });
 })();
 
