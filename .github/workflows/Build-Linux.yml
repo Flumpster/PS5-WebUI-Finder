@@ -1,0 +1,132 @@
+name: Build Linux
+on:
+  push:
+    tags: ['v*']
+    branches: ['test-linux', 'test-all']   # test builds: artifacts only, no release (the release job only runs for v* tags)
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  appimage:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Work out the version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            V="${GITHUB_REF_NAME#v}"
+          else
+            # test build: the latest release number with -test.N added, so it installs over that release
+            LATEST=$(git ls-remote --tags --refs origin 'v*' | sed 's#.*refs/tags/v##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+            V="${LATEST:-0.0.0}-test.${GITHUB_RUN_NUMBER}"
+          fi
+          sed -i "s/^version = \".*\"/version = \"$V\"/" desktop/src-tauri/Cargo.toml
+          sed -i "s/\"version\": \".*\"/\"version\": \"$V\"/" desktop/src-tauri/tauri.conf.json
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl wget file pkg-config libssl-dev libgtk-3-dev librsvg2-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libayatana-appindicator3-dev libfuse2
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: Run the unit tests
+        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml
+      - name: Install Tauri CLI
+        run: npm install -g @tauri-apps/cli@2.9.0
+      - name: Build AppImage
+        working-directory: desktop
+        env:
+          NO_STRIP: "true"
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: tauri build --bundles appimage
+      - name: Name the files
+        run: |
+          mkdir out
+          cp desktop/src-tauri/target/release/bundle/appimage/*.AppImage out/PS5WebUI.AppImage
+          cp desktop/src-tauri/target/release/ps5-web-ui-finder out/ps5-web-ui-finder
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PS5WebUI-AppImage
+          path: out/PS5WebUI.AppImage
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-binary-for-flatpak
+          path: out/ps5-web-ui-finder
+          retention-days: 1
+
+  flatpak:
+    needs: appimage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-binary-for-flatpak
+          path: flatpak-src
+      - name: Arrange flatpak files
+        run: |
+          cp packaging/flatpak/app.flump.ps5webuifinder.* flatpak-src/
+          cp desktop/src-tauri/icons/icon.png flatpak-src/icon.png
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            V="${GITHUB_REF_NAME#v}"
+            sed -i "s/<release version=\"[^\"]*\" date=\"[^\"]*\"\/>/<release version=\"$V\" date=\"$(date -u +%F)\"\/>/" flatpak-src/app.flump.ps5webuifinder.metainfo.xml
+          fi
+      - name: Install flatpak tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - name: Build Flatpak
+        working-directory: flatpak-src
+        run: |
+          flatpak-builder --user --force-clean --disable-rofiles-fuse --install-deps-from=flathub --repo=repo build-dir app.flump.ps5webuifinder.yml
+          flatpak build-bundle repo PS5WebUI.flatpak app.flump.ps5webuifinder
+      - name: Check the Flatpak has every library it needs
+        working-directory: flatpak-src
+        run: |
+          flatpak install --user -y --noninteractive PS5WebUI.flatpak
+          missing=$(flatpak run --command=sh app.flump.ps5webuifinder -c 'ldd /app/bin/ps5-web-ui-finder | grep "not found"' || true)
+          if [ -n "$missing" ]; then echo "Libraries missing from the Flatpak runtime:"; echo "$missing"; exit 1; fi
+          echo "All libraries found."
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PS5WebUI-flatpak
+          path: flatpak-src/PS5WebUI.flatpak
+
+  release:
+    needs: [appimage, flatpak]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: PS5WebUI-*
+          path: dist
+          merge-multiple: true
+      - name: Publish to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "PS5 Web UI Finder $GITHUB_REF_NAME" --generate-notes || true
+          (cd dist && sha256sum * > "../SHA256SUMS-linux.txt")
+          gh release upload "$GITHUB_REF_NAME" dist/* "SHA256SUMS-linux.txt" --repo "$GITHUB_REPOSITORY" --clobber
+
+  cleanup:
+    needs: [appimage, flatpak, release]
+    if: failure() && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Remove the release and its tag if the build failed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --yes --cleanup-tag || \
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ":refs/tags/${GITHUB_REF_NAME}" || true

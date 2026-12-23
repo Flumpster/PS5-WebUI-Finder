@@ -1,0 +1,33 @@
+[package]
+name = "ps5-web-ui-finder"
+version = "0.1.0"
+description = "Scan your console for web interfaces and jump straight in."
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["unstable"] }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["net", "time", "rt", "io-util"] }
+# TLS for the https check on found ports (pure Rust, no system OpenSSL needed)
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+open = "5"
+if-addrs = "0.13"
+# Downloading app updates from GitHub (checks the server certificate; uses the system certificates as well)
+ureq = { version = "2", default-features = false, features = ["tls", "native-certs"] }
+sha2 = "0.10"
+tauri-plugin-dialog = "2"
+
+# Windows: ask where to save a download before it starts
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "0.15", default-features = false }
+
+# Small, fast-starting exe
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "PS5 Web UI Finder",
+  "version": "0.1.0",
+  "identifier": "app.flump.ps5webuifinder",
+  "build": {
+    "frontendDist": "../../web"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "PS5 Web UI Finder",
+        "width": 1180,
+        "height": 820,
+        "minWidth": 480,
+        "minHeight": 560,
+        "center": true,
+        "create": false
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ]
+  }
+}

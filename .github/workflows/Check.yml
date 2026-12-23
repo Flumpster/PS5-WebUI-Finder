@@ -1,0 +1,69 @@
+name: Check
+# Runs on every push to main and on pull requests: makes sure the page script, the desktop code and the Android code still build.
+# It makes no downloads and no release, so it is safe to run as often as you like.
+on:
+  push:
+    branches: ['main']
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  page:
+    name: Page script
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Check the JavaScript files
+        run: |
+          # the page script is split into web/js/*.js (all share one scope, in file order), plus a small inline script in index.html
+          for f in web/js/*.js; do node --check "$f"; done
+          node -e '
+            const fs = require("fs");
+            const html = fs.readFileSync("web/index.html", "utf8");
+            const parts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+            fs.writeFileSync("page-inline.js", parts.join("\n"));
+            const refs = [...html.matchAll(/<(?:script|link)[^>]*(?:src|href)="([^"]+)"/g)].map(m => m[1]).filter(r => !/^https?:/.test(r));
+            const missing = refs.filter(r => !fs.existsSync("web/" + r));
+            if (missing.length) { console.error("index.html points at missing files: " + missing.join(", ")); process.exit(1); }
+            const listed = new Set(refs), unused = fs.readdirSync("web/js").filter(f => !listed.has("js/" + f));
+            if (unused.length) { console.error("Not loaded by index.html: " + unused.join(", ")); process.exit(1); }
+          '
+          node --check page-inline.js
+  desktop:
+    name: Desktop (Rust)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libssl-dev libgtk-3-dev librsvg2-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libayatana-appindicator3-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: Run the unit tests
+        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml
+  android:
+    name: Android (Kotlin)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.7"
+      - name: Build a debug APK (not kept, only checks the code compiles)
+        working-directory: android
+        run: gradle assembleDebug --no-daemon

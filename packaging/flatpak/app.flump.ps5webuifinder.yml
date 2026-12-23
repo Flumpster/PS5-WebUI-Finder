@@ -1,0 +1,30 @@
+# Flatpak manifest. The app itself is built by the "Build Linux" workflow (cargo / Tauri),
+# and this just packages the finished binary together with the GNOME runtime that provides WebKitGTK.
+id: app.flump.ps5webuifinder
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: ps5-web-ui-finder
+finish-args:
+  - --share=network          # needed to scan and open the web interfaces on your console
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+modules:
+  - name: ps5-web-ui-finder
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 ps5-web-ui-finder /app/bin/ps5-web-ui-finder
+      - install -Dm644 app.flump.ps5webuifinder.desktop /app/share/applications/app.flump.ps5webuifinder.desktop
+      - install -Dm644 app.flump.ps5webuifinder.metainfo.xml /app/share/metainfo/app.flump.ps5webuifinder.metainfo.xml
+      - install -Dm644 icon.png /app/share/icons/hicolor/512x512/apps/app.flump.ps5webuifinder.png
+    sources:
+      - type: file
+        path: ps5-web-ui-finder
+      - type: file
+        path: app.flump.ps5webuifinder.desktop
+      - type: file
+        path: app.flump.ps5webuifinder.metainfo.xml
+      - type: file
+        path: icon.png

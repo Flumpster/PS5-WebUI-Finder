@@ -1,0 +1,9 @@
+# build output
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+*.keystore
+*.jks

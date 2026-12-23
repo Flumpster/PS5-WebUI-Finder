@@ -1,0 +1,91 @@
+name: Build Windows
+on:
+  push:
+    tags: ['v*']
+    branches: ['test-windows', 'test-all']   # test builds: artifacts only, no release (the release job only runs for v* tags)
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Work out the version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            V="${GITHUB_REF_NAME#v}"
+          else
+            # test build: the latest release number with -test.N added, so it installs over that release
+            LATEST=$(git ls-remote --tags --refs origin 'v*' | sed 's#.*refs/tags/v##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+            V="${LATEST:-0.0.0}-test.${GITHUB_RUN_NUMBER}"
+          fi
+          sed -i "s/^version = \".*\"/version = \"$V\"/" desktop/src-tauri/Cargo.toml
+          sed -i "s/\"version\": \".*\"/\"version\": \"$V\"/" desktop/src-tauri/tauri.conf.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: Install Tauri CLI
+        run: npm install -g @tauri-apps/cli@2.9.0
+      - name: Build exe and installer
+        working-directory: desktop
+        run: tauri build
+      - name: Name the files
+        run: |
+          mkdir out
+          cp desktop/src-tauri/target/release/ps5-web-ui-finder.exe out/PS5WebUI.exe
+          cp desktop/src-tauri/target/release/bundle/nsis/*-setup.exe out/PS5WebUI-Setup.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PS5WebUI-exe
+          path: out/PS5WebUI.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PS5WebUI-installer
+          path: out/PS5WebUI-Setup.exe
+      - name: Keep the dependency lock file (commit it as desktop/src-tauri/Cargo.lock)
+        uses: actions/upload-artifact@v7
+        with:
+          name: Cargo-lock
+          path: desktop/src-tauri/Cargo.lock
+
+  release:
+    needs: [build]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: PS5WebUI-*
+          path: dist
+          merge-multiple: true
+      - name: Publish to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "PS5 Web UI Finder $GITHUB_REF_NAME" --generate-notes || true
+          (cd dist && sha256sum * > "../SHA256SUMS-windows.txt")
+          gh release upload "$GITHUB_REF_NAME" dist/* "SHA256SUMS-windows.txt" --repo "$GITHUB_REPOSITORY" --clobber
+
+  cleanup:
+    needs: [build, release]
+    if: failure() && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Remove the release and its tag if the build failed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --yes --cleanup-tag || \
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ":refs/tags/${GITHUB_REF_NAME}" || true

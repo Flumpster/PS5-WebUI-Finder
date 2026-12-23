@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>app.flump.ps5webuifinder</id>
+  <launchable type="desktop-id">app.flump.ps5webuifinder.desktop</launchable>
+  <name>PS5 Web UI Finder</name>
+  <summary>Find and open the web interfaces running on your console</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <description>
+    <p>Scans your console's home-network address for web interfaces and lets you open them in tabs inside the app or in your browser.</p>
+  </description>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-13"/>
+  </releases>
+</component>

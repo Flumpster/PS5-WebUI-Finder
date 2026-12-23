@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=PS5 Web UI Finder
+Comment=Scan your console for web interfaces and jump straight in
+Exec=ps5-web-ui-finder
+Icon=app.flump.ps5webuifinder
+Terminal=false
+Categories=Network;Utility;
+StartupWMClass=ps5-web-ui-finder
