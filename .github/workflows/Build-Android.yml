@@ -4,8 +4,13 @@ on:
     tags: ['v*']
     branches: ['test-android', 'test-all']   # test builds: artifacts only, no release (the release job only runs for v* tags)
   workflow_dispatch:
+  workflow_call:   # Release.yml builds through this, and publishes the files itself
+    inputs:
+      version:
+        required: true
+        type: string
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: android-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -15,8 +20,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Work out the version
+        env:
+          GIVEN: ${{ inputs.version }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          if [[ -n "$GIVEN" ]]; then
+            V="$GIVEN"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             V="${GITHUB_REF_NAME#v}"
           else
             # test build: the latest release number with -test.N added, so it installs over that release
@@ -54,6 +63,30 @@ jobs:
         with:
           name: PS5WebUI-apk
           path: out/PS5WebUI.apk
+  # The newest test build, replaced every time. A pre-release, so the normal update check never offers it.
+  testpost:
+    needs: [build]
+    if: startsWith(github.ref, 'refs/heads/test-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: PS5WebUI-*
+          path: dist
+          merge-multiple: true
+      - name: Replace the test pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          LATEST=$(git ls-remote --tags --refs origin 'v*' | sed 's#.*refs/tags/v##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          (cd dist && sha256sum * > "../SHA256SUMS-android.txt")
+          gh release delete latest-test --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          sleep 5
+          gh release create latest-test dist/* SHA256SUMS-android.txt --repo "$GITHUB_REPOSITORY" --prerelease --latest=false --target "$GITHUB_SHA" --title "${LATEST:-0.0.0}-test.${GITHUB_RUN_NUMBER}" --notes "The newest test build. It may have faults."
+
   release:
     needs: [build]
     if: startsWith(github.ref, 'refs/tags/v')

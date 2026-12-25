@@ -13,13 +13,14 @@ function getAppVersion(){
   try { if (window.Android && typeof Android.appVersion === "function") return Promise.resolve(Android.appVersion()).then(v => String(v || ""), () => ""); } catch (e) {}
   return Promise.resolve("");
 }
-async function fetchLatest(){
+// the newest release, or with test set the newest test build, which keeps its version in its title
+async function fetchLatest(test){
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 9000);
   try {
-    const r = await fetch("https://api.github.com/repos/" + REPO + "/releases/latest", { headers: { Accept: "application/vnd.github+json" }, signal: ctl.signal, cache: "no-store" });
+    const r = await fetch("https://api.github.com/repos/" + REPO + "/releases/" + (test ? "tags/latest-test" : "latest"), { headers: { Accept: "application/vnd.github+json" }, signal: ctl.signal, cache: "no-store" });
     if (r.status === 404) return { none: true };
     if (!r.ok) throw new Error("http " + r.status);
-    const j = await r.json(), tag = String(j.tag_name || "");
+    const j = await r.json(), tag = String((test ? j.name : j.tag_name) || "");
     if (!verParts(tag)) throw new Error("bad tag");
     const page = String(j.html_url || "").startsWith("https://github.com/") ? String(j.html_url) : RELEASES_PAGE;
     const assets = (Array.isArray(j.assets) ? j.assets : []).map(a => ({ name: String(a.name || ""), url: String(a.browser_download_url || "") })).filter(a => a.url.startsWith("https://github.com/"));
@@ -120,6 +121,13 @@ async function runUpdate(rel){
   }
   start();
 }
+// a test build counts as newer than the release it is numbered from, and by its test number after that
+const testNo = v => +((String(v).match(/-test\.(\d+)/) || [])[1] || 0);
+const isNewerTest = (a, b) => isNewer(a, b) || (!isNewer(b, a) && testNo(a) > testNo(b));
+const dvOn = () => updKind() === "android" && load("ps5dev", "") === "1";   // test builds are Android only
+async function newerTest(){
+  try { const t = await fetchLatest(true); return !t.none && isNewerTest(t.version, appVersion) && t.assets.some(a => /\.apk$/i.test(a.name)) ? t : null; } catch (e) { return null; }
+}
 (function(){
   const num = $("verNum"), msg = $("verMsg"), chk = $("verCheck"), get = $("verGet");
   const LATER = "ps5updlater";
@@ -129,8 +137,10 @@ async function runUpdate(rel){
   async function manual(){
     msg.textContent = "Checking\u2026"; chk.disabled = true; get.hidden = true;
     try {
-      const rel = await fetchLatest();
-      if (rel.none) msg.textContent = "No release has been published yet.";
+      const test = dvOn() && appVersion ? await newerTest() : null;
+      const rel = test || await fetchLatest();
+      if (test) { found(test); msg.textContent = "Version " + test.version + " is available."; }
+      else if (rel.none) msg.textContent = "No release has been published yet.";
       else if (!appVersion) { found(rel); msg.textContent = "The newest release is " + rel.tag + "."; }
       else if (isNewer(rel.version, appVersion)) { found(rel); msg.textContent = "Version " + rel.version + " is available."; }
       else msg.textContent = "You\u2019re up to date.";
@@ -141,9 +151,11 @@ async function runUpdate(rel){
   get.onclick = () => { if (latest) runUpdate(latest); };
   // When the app starts: look quietly, and offer the update once the intro has finished.
   async function atStart(){
-    let rel;
-    try { rel = await fetchLatest(); } catch (e) { return; }
-    if (rel.none || !appVersion || !isNewer(rel.version, appVersion)) return;
+    let rel = dvOn() && appVersion ? await newerTest() : null;
+    if (!rel) {
+      try { rel = await fetchLatest(); } catch (e) { return; }
+      if (rel.none || !appVersion || !isNewer(rel.version, appVersion)) return;
+    }
     found(rel); msg.textContent = "Version " + rel.version + " is available.";
     try { const l = JSON.parse(load(LATER, "{}")); if (l.v === rel.version && Date.now() - l.t < 864e5) return; } catch (e) {}
     for (let i = 0; i < 80 && (!document.body.classList.contains("ready") || !$("dlg").hidden); i++) await sleep(500);
@@ -151,12 +163,17 @@ async function runUpdate(rel){
     const yes = await askConfirm("Update available", "Version " + rel.version + " is ready. You have " + appVersion + ". Download it now?", "Download", "Later", true);
     if (yes) runUpdate(rel); else save(LATER, JSON.stringify({ v: rel.version, t: Date.now() }));
   }
+  let taps = 0;
+  const dvShow = () => { $("dv-row").hidden = !dvOn(); };
+  num.parentElement.addEventListener("click", () => { if (updKind() !== "android" || dvOn() || ++taps < 10) return; taps = 0; save("ps5dev", "1"); dvShow(); toast("Developer mode on"); });
+  $("dv-sw").onclick = () => { save("ps5dev", ""); dvShow(); toast("Developer mode off"); };
+  dvShow();
   getAppVersion().then(v => { appVersion = v; num.textContent = v ? "v" + v : "unknown"; atStart(); });
   // Look again when the app comes back to the front after an hour or more away.
   let awayAt = 0;
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") { awayAt = Date.now(); return; }
-    if (awayAt && Date.now() - awayAt >= 36e5) atStart();
+    if (awayAt && Date.now() - awayAt >= (dvOn() ? 6e4 : 36e5) && $("dlg").hidden) atStart();
     awayAt = 0;
   });
 })();

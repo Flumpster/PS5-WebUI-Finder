@@ -1,0 +1,75 @@
+name: Release
+# Pushing the 'release' branch builds every platform and publishes the version named in .github/release/version.
+on:
+  push:
+    branches: ['release']
+permissions:
+  contents: write
+concurrency:
+  group: release
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: ver
+        run: |
+          V=$(tr -d ' \r\nv' < .github/release/version)
+          if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::.github/release/version must look like 1.2.3"; exit 1; fi
+          LATEST=$(git ls-remote --tags --refs origin 'v*' | sed 's#.*refs/tags/v##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          # installed apps only take a higher number
+          if [[ -n "$LATEST" && ( "$V" == "$LATEST" || "$(printf '%s\n%s\n' "$V" "$LATEST" | sort -V | tail -1)" != "$V" ) ]]; then echo "::error::v$V is not higher than v$LATEST"; exit 1; fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+  android:
+    needs: version
+    uses: ./.github/workflows/Build-Android.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    secrets: inherit
+  windows:
+    needs: version
+    uses: ./.github/workflows/Build-Windows.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    secrets: inherit
+  linux:
+    needs: version
+    uses: ./.github/workflows/Build-Linux.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    secrets: inherit
+  publish:
+    needs: [version, android, windows, linux]
+    runs-on: ubuntu-latest
+    env:
+      TAG: v${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: PS5WebUI-*
+          path: dist
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # a draft until every file is on it, so nothing half made is ever offered
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "$TAG" --notes-file .github/release/notes.md
+          (cd dist && sha256sum *.apk > ../SHA256SUMS-android.txt && sha256sum *.exe > ../SHA256SUMS-windows.txt && sha256sum *.AppImage *.flatpak > ../SHA256SUMS-linux.txt)
+          for try in 1 2 3 4; do
+            gh release upload "$TAG" dist/* SHA256SUMS-*.txt --repo "$GITHUB_REPOSITORY" --clobber && break
+            if [[ $try == 4 ]]; then echo "Could not upload to the release after 4 tries."; exit 1; fi
+            sleep $((try * 15))
+          done
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+      - name: Remove the unfinished release
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft 2>/dev/null)" == true ]]; then
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
+          fi

@@ -4,8 +4,13 @@ on:
     tags: ['v*']
     branches: ['test-windows', 'test-all']   # test builds: artifacts only, no release (the release job only runs for v* tags)
   workflow_dispatch:
+  workflow_call:   # Release.yml builds through this, and publishes the files itself
+    inputs:
+      version:
+        required: true
+        type: string
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: windows-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -18,8 +23,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Work out the version
+        env:
+          GIVEN: ${{ inputs.version }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          if [[ -n "$GIVEN" ]]; then
+            V="$GIVEN"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             V="${GITHUB_REF_NAME#v}"
           else
             # test build: the latest release number with -test.N added, so it installs over that release
