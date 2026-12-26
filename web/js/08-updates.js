@@ -19,7 +19,12 @@ async function fetchLatest(test){
   try {
     const r = await fetch("https://api.github.com/repos/" + REPO + "/releases/" + (test ? "tags/latest-test" : "latest"), { headers: { Accept: "application/vnd.github+json" }, signal: ctl.signal, cache: "no-store" });
     if (r.status === 404) return { none: true };
-    if (!r.ok) throw new Error("http " + r.status);
+    if (!r.ok) {
+      const e = new Error("http " + r.status);
+      // GitHub only answers so many checks an hour from one internet connection
+      if ((r.status === 403 || r.status === 429) && r.headers.get("x-ratelimit-remaining") === "0") e.until = +r.headers.get("x-ratelimit-reset") * 1000;
+      throw e;
+    }
     const j = await r.json(), tag = String((test ? j.name : j.tag_name) || "");
     if (!verParts(tag)) throw new Error("bad tag");
     const page = String(j.html_url || "").startsWith("https://github.com/") ? String(j.html_url) : RELEASES_PAGE;
@@ -128,6 +133,9 @@ const dvOn = () => updKind() === "android" && load("ps5dev", "") === "1";   // t
 async function newerTest(){
   try { const t = await fetchLatest(true); return !t.none && isNewerTest(t.version, appVersion) && t.assets.some(a => /\.apk$/i.test(a.name)) ? t : null; } catch (e) { return null; }
 }
+const hasApk = rel => rel.assets.some(a => /\.apk$/i.test(a.name));
+// a release numbered above the test goes straight on, so there is one install and not two
+const releaseWins = (rel, test) => !rel.none && hasApk(rel) && isNewer(rel.version, test.version);
 (function(){
   const num = $("verNum"), msg = $("verMsg"), chk = $("verCheck"), get = $("verGet");
   const LATER = "ps5updlater";
@@ -137,25 +145,33 @@ async function newerTest(){
   async function manual(){
     msg.textContent = "Checking\u2026"; chk.disabled = true; get.hidden = true;
     try {
-      const test = dvOn() && appVersion ? await newerTest() : null;
-      const rel = test || await fetchLatest();
+      let test = dvOn() && appVersion ? await newerTest() : null, full = null;
+      if (test) { try { full = await fetchLatest(); } catch (e) {} if (full && releaseWins(full, test)) test = null; }
+      const rel = test || full || await fetchLatest();
       if (test) { found(test); msg.textContent = "Version " + test.version + " is available."; }
       else if (rel.none) msg.textContent = "No release has been published yet.";
       else if (!appVersion) { found(rel); msg.textContent = "The newest release is " + rel.tag + "."; }
       else if (isNewer(rel.version, appVersion)) { found(rel); msg.textContent = "Version " + rel.version + " is available."; }
-      else msg.textContent = "You\u2019re up to date.";
-    } catch (e) { msg.textContent = "Couldn\u2019t reach GitHub. Check your internet connection and try again."; }
+      else msg.textContent = "You\u2019re up to date. Last checked today at " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ".";
+    } catch (e) {
+      msg.textContent = e.until ? "GitHub has had too many checks from your connection. Try again after " + new Date(e.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + "."
+        : "Couldn\u2019t reach GitHub. Check your internet connection and try again." + (/^http /.test(e.message) ? " (" + e.message + ")" : "");
+    }
     chk.disabled = false;
   }
   chk.onclick = manual;
+  // a quick check as soon as Settings opens
+  $("settingsBtn").addEventListener("click", () => { if ($("settingsBtn").getAttribute("aria-expanded") === "true" && !chk.disabled) manual(); });
   get.onclick = () => { if (latest) runUpdate(latest); };
   // When the app starts: look quietly, and offer the update once the intro has finished.
   async function atStart(){
-    let rel = dvOn() && appVersion ? await newerTest() : null;
-    if (!rel) {
-      try { rel = await fetchLatest(); } catch (e) { return; }
-      if (rel.none || !appVersion || !isNewer(rel.version, appVersion)) return;
-    }
+    const testing = dvOn();
+    if (!testing && /-test/i.test(appVersion)) return;   // a test build never offers a release, Settings still checks on request
+    let rel = testing && appVersion ? await newerTest() : null, isTest = !!rel;
+    if (rel) { try { const full = await fetchLatest(); if (releaseWins(full, rel)) { rel = full; isTest = false; } } catch (e) {} }
+    if (!rel) { try { rel = await fetchLatest(); } catch (e) { return; } }
+    if (!isTest && (rel.none || !appVersion || !isNewer(rel.version, appVersion))) return;
+    if (updKind() === "android" && !hasApk(rel)) return;   // the release is up but the Android file isn't built yet
     found(rel); msg.textContent = "Version " + rel.version + " is available.";
     try { const l = JSON.parse(load(LATER, "{}")); if (l.v === rel.version && Date.now() - l.t < 864e5) return; } catch (e) {}
     for (let i = 0; i < 80 && (!document.body.classList.contains("ready") || !$("dlg").hidden); i++) await sleep(500);
