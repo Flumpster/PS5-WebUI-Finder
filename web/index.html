@@ -76,6 +76,11 @@
     <div class="setrow stack" id="verRow"><span><span>Version <b id="verNum">&hellip;</b></span><small id="verMsg" role="status">Checks GitHub for a newer release.</small></span>
       <div class="opts"><button type="button" class="ghost" id="verCheck">Check for updates</button><button type="button" class="pri" id="verGet" hidden>Update</button></div></div>
     <div class="setrow" id="dv-row" hidden><span>Developer mode<small>Offers each new test build when the app is opened.</small></span><button type="button" class="sw" id="dv-sw" role="switch" aria-checked="true" aria-label="Developer mode"></button></div>
+    <div class="setrow dv-more" hidden><span>Show touches<small>Draws where your fingers are, for screen recordings.</small></span><button type="button" class="sw" id="dv-touch" role="switch" aria-checked="false" aria-label="Show touches"></button></div>
+    <div class="setrow dv-more" hidden><span>Gesture log<small>Says at the top whether a touch was a tap, hold or drag.</small></span><button type="button" class="sw" id="dv-gest" role="switch" aria-checked="false" aria-label="Gesture log"></button></div>
+    <div class="setrow dv-more" hidden><span>Slow animations<small>Runs the app’s animations at a fifth of the speed.</small></span><button type="button" class="sw" id="dv-slow" role="switch" aria-checked="false" aria-label="Slow animations"></button></div>
+    <div class="setrow dv-more" hidden><span>Crash and error log<small>The last crash and the last error.</small></span><div class="opts"><button type="button" class="ghost" id="dv-log">View</button><button type="button" class="ghost" id="dv-clear">Clear</button></div></div>
+    <div class="setrow dv-more" hidden><span>Device details<small>Screen, Android and WebView versions.</small></span><div class="opts"><button type="button" class="ghost" id="dv-device">View</button></div></div>
     <div class="setrow stack"><span>Back up everything<small>Saves your consoles, pins, apps and settings in one file. Restore replaces them.</small></span>
       <div class="opts"><button type="button" class="ghost" id="backupBtn">Back up</button><button type="button" class="ghost" id="restoreBtn">Restore</button></div></div>
     <p class="hint" id="backupMsg" role="status"></p>

@@ -180,7 +180,27 @@ const releaseWins = (rel, test) => !rel.none && hasApk(rel) && isNewer(rel.versi
     if (yes) runUpdate(rel); else save(LATER, JSON.stringify({ v: rel.version, t: Date.now() }));
   }
   let taps = 0;
-  const dvShow = () => { $("dv-row").hidden = !dvOn(); };
+  // the preview (no app behind it) shows the rows too
+  const app = (n, ...a) => { try { if (window.Android && typeof Android[n] === "function") return Android[n](...a); } catch (e) {} };
+  const dvSwitches = [["dv-touch", "showTouches", "setShowTouches"], ["dv-gest", "gestureLog", "setGestureLog"], ["dv-slow", "slowAnimations", "setSlowAnimations"]];
+  const dvShow = () => {
+    const on = dvOn();
+    $("dv-row").hidden = !on;
+    document.querySelectorAll(".dv-more").forEach(r => { r.hidden = !on; });
+    if (updKind() === "android") app("setDevMode", on);
+    dvSwitches.forEach(([id, get]) => $(id).setAttribute("aria-checked", String(on && app(get) === true)));
+  };
+  dvSwitches.forEach(([id, , set]) => { $(id).onclick = () => { const on = $(id).getAttribute("aria-checked") !== "true"; $(id).setAttribute("aria-checked", String(on)); app(set, on); }; });
+  // a block of text in the app's own box, with Share
+  const dvText = (title, text) => {
+    const shut = () => { $("dlg").classList.remove("dv-pre"); updHide(); };
+    $("dlg").classList.add("dv-pre");
+    updView({ title, text, ok: "Share", no: "Close", onOk: () => app("devShare", title, text), onNo: shut });
+  };
+  $("dv-log").onclick = () => dvText("Crash and error log", app("devLog") || "Nothing has gone wrong since developer mode was turned on.");
+  $("dv-clear").onclick = () => { app("clearDevLog"); toast("Log cleared"); };
+  $("dv-device").onclick = () => dvText("Device details", app("deviceDetails") || "Only available in the app.");
+  if (dvOn() && app("slowAnimations") === true) app("setSlowAnimations", true);
   num.parentElement.addEventListener("click", () => { if (updKind() !== "android" || dvOn() || ++taps < 10) return; taps = 0; save("ps5dev", "1"); dvShow(); toast("Developer mode on"); });
   $("dv-sw").onclick = () => { save("ps5dev", ""); dvShow(); toast("Developer mode off"); };
   dvShow();

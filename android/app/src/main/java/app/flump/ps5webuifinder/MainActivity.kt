@@ -311,6 +311,7 @@ class MainActivity : Activity() {
         web.webChromeClient = chrome()
         web.webViewClient = object : WebViewClient() {
             override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                if (DevTools.on(this@MainActivity)) DevTools.note(this@MainActivity, "crash", "The app page's process died")
                 rendererGone()
                 return true
             }
@@ -337,6 +338,8 @@ class MainActivity : Activity() {
         restoreTabs()
         root.addView(overlay, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         setContentView(root)
+        DevTools.watchCrashes(this) { DevTools.on(this) }
+        if (DevTools.on(this) && DevTools.slow(this)) DevTools.applySlow(this, true)
         loadFinder()
         // Safety net: if the page never reports the end of its intro, show the pill anyway after a while.
         web.postDelayed({
@@ -1267,7 +1270,28 @@ a:active{transform:scale(.96);filter:brightness(.88)}
 </div></body></html>"""
     }
 
+    private var touchView: TouchView? = null
+
+    // the testing tools that watch fingers, both do nothing with developer mode off
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        val dev = DevTools.on(this)
+        if (dev && DevTools.touches(this)) {
+            val v = touchView ?: TouchView(this).also { touchView = it; (window.decorView as ViewGroup).addView(it, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
+            if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) v.bringToFront()
+            v.touch(ev)
+        } else touchView?.let { (it.parent as? ViewGroup)?.removeView(it); touchView = null }
+        if (dev && DevTools.gestureOn(this)) DevTools.gesture(this, ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
     private fun chrome(): WebChromeClient = object : WebChromeClient() {
+        override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+            // only the app's own page, the console's pages have errors of their own
+            if (DevTools.on(this@MainActivity) && m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR && m.sourceId().contains("appassets.androidplatform.net"))
+                DevTools.note(this@MainActivity, "error", m.message() + "\n" + m.sourceId().substringAfterLast('/') + " line " + m.lineNumber())
+            return false
+        }
+
         override fun onProgressChanged(view: WebView?, newProgress: Int) {
             val t = tabs.firstOrNull { it.web === view } ?: return
             t.loading = newProgress
@@ -2083,6 +2107,60 @@ a:active{transform:scale(.96);filter:brightness(.88)}
     }
 
     inner class Bridge {
+        @JavascriptInterface
+        fun setDevMode(on: Boolean) {
+            val was = DevTools.on(this@MainActivity)
+            DevTools.setOn(this@MainActivity, on)
+            if (was && !on) {
+                DevTools.setTouches(this@MainActivity, false)
+                DevTools.setGesture(this@MainActivity, false)
+                setSlowAnimations(false)
+                DevTools.clearLog(this@MainActivity)
+                runOnUiThread { DevTools.gestureOff() }
+            }
+        }
+
+        @JavascriptInterface
+        fun showTouches(): Boolean = DevTools.touches(this@MainActivity)
+
+        @JavascriptInterface
+        fun setShowTouches(on: Boolean) { DevTools.setTouches(this@MainActivity, on) }
+
+        @JavascriptInterface
+        fun gestureLog(): Boolean = DevTools.gestureOn(this@MainActivity)
+
+        @JavascriptInterface
+        fun setGestureLog(on: Boolean) {
+            DevTools.setGesture(this@MainActivity, on)
+            if (!on) runOnUiThread { DevTools.gestureOff() }
+        }
+
+        @JavascriptInterface
+        fun slowAnimations(): Boolean = DevTools.slow(this@MainActivity)
+
+        @JavascriptInterface
+        fun setSlowAnimations(on: Boolean) {
+            DevTools.setSlow(this@MainActivity, on)
+            runOnUiThread { DevTools.applySlow(this@MainActivity, on); web.evaluateJavascript(DevTools.slowJs(on), null) }
+        }
+
+        @JavascriptInterface
+        fun devLog(): String = DevTools.log(this@MainActivity)
+
+        @JavascriptInterface
+        fun clearDevLog() { DevTools.clearLog(this@MainActivity) }
+
+        @JavascriptInterface
+        fun deviceDetails(): String = DevTools.device(this@MainActivity)
+
+        @JavascriptInterface
+        fun devShare(title: String, text: String) {
+            runOnUiThread {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, text)
+                try { startActivity(Intent.createChooser(send, title)) } catch (e: Exception) { toast("Nothing to share with") }
+            }
+        }
+
         @JavascriptInterface
         fun probe(id: String, ip: String, port: Int, timeoutMs: Int) {
             // Only scan private home-network addresses.

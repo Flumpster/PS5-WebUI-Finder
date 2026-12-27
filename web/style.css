@@ -1025,3 +1025,4 @@ body.tv-open #ambient{visibility:hidden}
 /* themed hover labels for the tab viewer (replaces the plain system tooltip) */
 #tvTip{position:fixed;width:max-content;z-index:2147483000;pointer-events:none;max-width:260px;padding:7px 12px;border-radius:12px;border:1px solid var(--edge);background:var(--menu);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--ink);font-size:.82rem;font-weight:600;line-height:1.25;box-shadow:0 10px 28px rgba(0,0,0,.4);opacity:0;transform:translateY(3px);transition:opacity .12s,transform .12s}
 #tvTip.on{opacity:1;transform:none}
+#dlg.dv-pre #dlgText{white-space:pre-wrap;word-break:break-word;font:12px/1.5 monospace;max-height:50vh;overflow:auto;user-select:text;-webkit-user-select:text}
